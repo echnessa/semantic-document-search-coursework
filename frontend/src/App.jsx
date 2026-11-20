@@ -1,57 +1,148 @@
-import {useEffect, useState, useCallback} from 'react'
-import {Search, FolderOpen, Layers3, FileText, UploadCloud, Trash2, RefreshCw, Play, ArrowRight, CheckCircle2, AlertCircle, ChevronRight, BrainCircuit, ListFilter, Clock3, ExternalLink, X, Database, Plus, Sparkles} from 'lucide-react'
+import {useCallback, useEffect, useState} from 'react'
 
-async function request(path, options={}) {
-  let res
-  try { res = await fetch('/api'+path, options) }
-  catch { throw new Error('Не удалось подключиться к серверу API. Проверьте Docker Compose.') }
-  let data = null
-  try {data = await res.json()} catch {}
-  if (!res.ok) {
-    const detail = typeof data?.detail === 'string' ? data.detail : 'Ошибка запроса ('+res.status+')'
-    throw new Error(detail)
-  }
+const sections = [['search', 'Поиск'], ['documents', 'Документы'], ['index', 'Индексация']]
+const names = {pending: 'Не индексирован', indexed: 'В индексе', queued: 'В очереди', running: 'Выполняется', completed: 'Завершено', failed: 'Ошибка'}
+const emptyStatus = {documents: 0, indexed_documents: 0, chunks: 0}
+
+async function api(path, options) {
+  let response
+  try { response = await fetch('/api' + path, options) }
+  catch { throw new Error('Нет соединения с сервером. Проверьте, запущено ли приложение.') }
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : `Ошибка сервера (${response.status})`)
   return data
 }
-const post = (path, data) => request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-const emptyStatus = {documents:0,indexed_documents:0,chunks:0,model:'',chunk_size:500,chunk_overlap:100}
+const send = (path, data) => api(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)})
 
-function Metric({icon:Icon,caption,value,sub}) {return <div className="metric"><span className="metricIcon"><Icon size={19}/></span><div><span className="metricCaption">{caption}</span><strong>{value}</strong>{sub && <small>{sub}</small>}</div></div>}
-function Pill({status}) {const label={indexed:'В индексе',pending:'Не индексирован',queued:'В очереди',running:'Выполняется',completed:'Завершено',failed:'Ошибка'}[status] || status;return <span className={'pill '+status}>{label}</span>}
-function ResultList({data,onView,method}) {
- if(!data) return <div className="empty compact"><Search size={25}/><b>Результаты появятся здесь</b><span>Введите запрос и выполните поиск.</span></div>
- if(!data.results.length) return <div className="empty compact"><FileText size={26}/><b>Совпадений не найдено</b><span>Попробуйте изменить формулировку или проиндексировать документы.</span></div>
- return <div className="results">{data.results.map(item=><article key={item.document_id} className="result"><div className="resultTop"><span className="rank">#{item.rank}</span><button className="textLink" onClick={()=>onView(item.document_id)}>{item.title}<ExternalLink size={14}/></button><span className="score">{item.score.toFixed(4)}</span></div><p>{item.fragment}</p><div className="resultFoot"><span>ID {item.document_id}</span><span>{method==='keyword'?'Оценка полнотекстового поиска':'Косинусное сходство'}</span></div></article>)}</div>
+function Results({data, onOpen}) {
+  if (!data) return <p className="hint">Введите запрос и нажмите «Найти».</p>
+  if (!data.results.length) return <p className="hint">Ничего не найдено. Проверьте запрос и состояние индекса.</p>
+  return <ol className="resultList">{data.results.map(item =>
+    <li key={item.document_id}>
+      <div className="resultTitle"><button className="linkButton" onClick={() => onOpen(item.document_id)}>{item.title}</button><span className="score">{item.score.toFixed(4)}</span></div>
+      <p>{item.fragment}</p>
+    </li>
+  )}</ol>
 }
 
-export default function App(){
- const [tab,setTab]=useState('search'),[corpora,setCorpora]=useState([]),[corpus,setCorpus]=useState(1),[newCorpus,setNewCorpus]=useState('')
- const [documents,setDocuments]=useState([]),[status,setStatus]=useState(emptyStatus),[error,setError]=useState(''),[notice,setNotice]=useState('')
- const [busy,setBusy]=useState(false),[query,setQuery]=useState(''),[mode,setMode]=useState('semantic'),[topK,setTopK]=useState(5),[result,setResult]=useState(null),[view,setView]=useState(null)
- const refresh=useCallback(async()=>{try{const [s,d,c]=await Promise.all([request('/index/status'),request('/documents'),request('/corpora')]);setStatus(s);setDocuments(d);setCorpora(c);setError('')}catch(e){setError(e.message)}},[])
- useEffect(()=>{refresh();const timer=setInterval(refresh,3500);return()=>clearInterval(timer)},[refresh])
- async function upload(evt){const files=[...(evt.target.files||[])];if(!files.length)return;setBusy(true);setError('');try{const body=new FormData();files.forEach(f=>body.append('files',f));const response=await request('/documents/upload?corpus_id='+corpus,{method:'POST',body});setNotice(`Добавлено: ${response.created.length}. Дубликатов пропущено: ${response.duplicates.length}.`);await refresh()}catch(e){setError(e.message)}finally{setBusy(false);evt.target.value=''}}
- async function remove(id){if(!window.confirm('Удалить документ и его фрагменты из индекса?'))return;try{await request('/documents/'+id,{method:'DELETE'});setNotice('Документ удалён.');await refresh()}catch(e){setError(e.message)}}
- async function job(kind){setBusy(true);setError('');try{await request('/index/'+kind,{method:'POST'});setNotice('Задача индексирования поставлена в очередь.');await refresh()}catch(e){setError(e.message)}finally{setBusy(false)}}
- async function runSearch(evt){evt.preventDefault();if(!query.trim()){setError('Введите поисковый запрос.');return}setBusy(true);setError('');setResult(null);try{setResult(await post('/search/'+mode,{query,top_k:topK,corpus_id:corpus}))}catch(e){setError(e.message)}finally{setBusy(false)}}
- async function showDocument(id){try{setView(await request('/documents/'+id))}catch(e){setError(e.message)}}
- async function addCorpus(evt){evt.preventDefault();if(!newCorpus.trim())return;try{const newItem=await post('/corpora',{name:newCorpus});setCorpora([...corpora,newItem]);setCorpus(newItem.id);setNewCorpus('');setNotice('Новый корпус создан.')}catch(e){setError(e.message)}}
- const running=['queued','running'].includes(status.latest_job?.status), items=documents.filter(d=>d.corpus_id===corpus)
- return <div className="shell">
-  <aside className="sidebar"><div className="logo"><div className="logoMark"><BrainCircuit size={25}/></div><div><strong>СМЫСЛ</strong><span>Интеллектуальный поиск</span></div></div>
-   <div className="navLabel">РАБОЧАЯ ОБЛАСТЬ</div><nav>{[['search',Search,'Поиск'],['documents',FolderOpen,'Документы'],['index',Layers3,'Индексация']].map(([id,Icon,label])=><button key={id} className={'navBtn '+(tab===id?'active':'')} onClick={()=>{setTab(id);setError('')}}><Icon size={19}/>{label}{tab===id&&<ChevronRight size={16} className="chevron"/>}</button>)}</nav>
-   <div className="sidebarBottom"><span className="online"><span className={'dot '+(error.includes('сервер')?'offline':'')}/>Локальная система</span><small>Курсовой проект · 2026</small></div>
-  </aside>
-  <main className="main"><div className="topbar"><div className="breadcrumb">Рабочая область <ChevronRight size={14}/> <strong>{tab==='search'?'Поиск':tab==='documents'?'Документы':'Индексация'}</strong></div><span className="topBadge"><Database size={15}/> PostgreSQL + pgvector</span></div>
-  <div className="content">
-   {error&&<div role="alert" className="alert error"><AlertCircle size={18}/><span>{error}</span><button onClick={()=>setError('')} aria-label="Закрыть"><X size={16}/></button></div>}
-   {notice&&<div role="status" className="alert notice"><CheckCircle2 size={18}/><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="Закрыть"><X size={16}/></button></div>}
-   <header className="pageHead"><div><span className="eyebrow">СИСТЕМА СЕМАНТИЧЕСКОГО ПОИСКА</span><h1>{tab==='search'?'Найдите главное по смыслу':tab==='documents'?'Библиотека документов':'Управление индексом'}</h1><p>{tab==='search'?'Ищите информацию в документах, даже когда формулировки отличаются.':tab==='documents'?'Загружайте подготовленные TXT-файлы и управляйте поисковым корпусом.':'Создавайте и обновляйте векторные представления документов.'}</p></div><div className="headerSymbol"><Sparkles size={27}/></div></header>
-   <div className="metrics"><Metric icon={FileText} caption="Документов" value={status.documents} sub="во всех корпусах"/><Metric icon={CheckCircle2} caption="Проиндексировано" value={status.indexed_documents} sub="готовы к поиску"/><Metric icon={Layers3} caption="Фрагментов" value={status.chunks} sub="в векторном индексе"/></div>
-   {tab==='search'&&<section className="panel"><div className="sectionHeading"><div><h2>Поисковый запрос</h2><p>Введите вопрос или тему документа на русском языке</p></div></div><form onSubmit={runSearch}><div className="searchBox"><Search size={23}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Например, как оформить закупку нового оборудования?" maxLength={1000}/><button disabled={busy} type="submit">{busy?'Поиск...':'Найти'}<ArrowRight size={18}/></button></div><div className="filters"><div className="segmented">{[['semantic','По смыслу'],['keyword','По словам'],['compare','Сравнение']].map(([id,label])=><button type="button" key={id} onClick={()=>{setMode(id);setResult(null)}} className={mode===id?'selected':''}>{label}</button>)}</div><label className="selectLabel">Корпус <select value={corpus} onChange={e=>setCorpus(Number(e.target.value))}>{corpora.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="selectLabel">Top-K <select value={topK} onChange={e=>setTopK(Number(e.target.value))}>{[3,5,10].map(k=><option key={k}>{k}</option>)}</select></label></div></form><div className="resultsHeader"><h2>{mode==='compare'?'Сравнение методов':'Результаты поиска'}</h2>{result&&<span className="muted">{mode==='compare'?'Две независимые оценки':`${result.results.length} документов · ${result.elapsed_ms} мс`}</span>}</div>{mode==='compare'?<div className="compareGrid"><div><h3><BrainCircuit size={18}/> Семантический поиск</h3><ResultList data={result?.semantic} onView={showDocument} method="semantic"/></div><div><h3><ListFilter size={18}/> Поиск по словам</h3><ResultList data={result?.keyword} onView={showDocument} method="keyword"/></div></div>:<ResultList data={result} onView={showDocument} method={mode}/>}<p className="disclaimer">Значения косинусного сходства и полнотекстового рейтинга имеют разные шкалы и не являются вероятностями релевантности.</p></section>}
-   {tab==='documents'&&<><section className="panel"><div className="sectionHeading"><div><h2>Загрузка документов</h2><p>TXT, кодировка UTF-8, до {5} МБ на файл</p></div></div><div className="corpusRow"><label className="selectLabel">Активный корпус <select value={corpus} onChange={e=>setCorpus(Number(e.target.value))}>{corpora.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><form onSubmit={addCorpus} className="newCorpus"><input placeholder="Название нового корпуса" value={newCorpus} onChange={e=>setNewCorpus(e.target.value)}/><button type="submit" className="secondary"><Plus size={16}/>Создать</button></form></div><label className={'uploadArea '+(busy?'disabled':'')}><UploadCloud size={32}/><strong>Выберите файлы для загрузки</strong><span>Можно выбрать несколько документов одновременно</span><input type="file" accept=".txt,text/plain" multiple onChange={upload} disabled={busy}/></label></section><section className="panel"><div className="sectionHeading"><div><h2>Список документов</h2><p>{items.length} файлов в выбранном корпусе</p></div><button className="secondary" onClick={refresh}><RefreshCw size={16}/> Обновить</button></div>{items.length?<div className="docList">{items.map(d=><div className="docRow" key={d.id}><div className="fileIcon"><FileText size={19}/></div><div className="docInfo"><button className="textLink" onClick={()=>showDocument(d.id)}>{d.name}</button><small>{(d.size_bytes/1024).toFixed(1)} КБ · {d.chunk_count} фрагментов · ID {d.id}</small></div><Pill status={d.status}/><button className="iconButton" title="Удалить" onClick={()=>remove(d.id)}><Trash2 size={17}/></button></div>)}</div>:<div className="empty"><FolderOpen size={30}/><b>В этом корпусе ещё нет документов</b><span>Загрузите TXT-файлы, чтобы начать работу.</span></div>}</section></>}
-   {tab==='index'&&<><section className="panel"><div className="sectionHeading"><div><h2>Векторная индексация</h2><p>Обработка выполняется в отдельном контейнере и не блокирует интерфейс</p></div>{status.latest_job&&<Pill status={status.latest_job.status}/>}</div><div className="configGrid"><div><span>Модель эмбеддингов</span><strong>{status.model?.split('/').pop()||'—'}</strong></div><div><span>Размер фрагмента</span><strong>{status.chunk_size} символов</strong></div><div><span>Перекрытие</span><strong>{status.chunk_overlap} символов</strong></div><div><span>Векторная БД</span><strong>pgvector · cosine</strong></div></div><div className="actionRow"><button className="primary" disabled={busy||running} onClick={()=>job('build')}><Play size={18}/> Построить индекс</button><button className="secondary" disabled={busy||running} onClick={()=>job('rebuild')}><RefreshCw size={18}/> Перестроить полностью</button></div>{running&&<div className="processing"><span className="spinner"/>Индексация выполняется. Данные обновляются автоматически.</div>}</section><section className="panel"><div className="sectionHeading"><div><h2>Последнее задание</h2><p>Статистика и диагностика выполнения</p></div></div>{status.latest_job?<div className="jobDetails"><div><span>Задание</span><b>#{status.latest_job.id} · {status.latest_job.job_type==='rebuild'?'Полная переиндексация':'Индексация'}</b></div><div><span>Статус</span><Pill status={status.latest_job.status}/></div><div><span>Обработано документов</span><b>{status.latest_job.stats?.documents||0}</b></div><div><span>Создано фрагментов</span><b>{status.latest_job.stats?.chunks||0}</b></div><div><span>Продолжительность</span><b>{status.latest_job.stats?.duration_seconds??'—'} сек.</b></div>{status.latest_job.error_message&&<div className="jobError">{status.latest_job.error_message}</div>}</div>:<div className="empty compact"><Clock3 size={25}/><b>Заданий пока нет</b><span>Постройте индекс после загрузки документов.</span></div>}</section></>}
-  </div></main>
-  {view&&<div className="modalBackdrop" onMouseDown={()=>setView(null)}><div className="modal" onMouseDown={e=>e.stopPropagation()}><div className="modalHeader"><div><span>ДОКУМЕНТ #{view.id}</span><h2>{view.name}</h2></div><button className="iconButton" onClick={()=>setView(null)} aria-label="Закрыть"><X size={20}/></button></div><div className="modalBody">{view.content}</div></div></div>}
- </div>
+export default function App() {
+  const [section, setSection] = useState('search')
+  const [corpora, setCorpora] = useState([]), [corpusId, setCorpusId] = useState(1), [newCorpus, setNewCorpus] = useState('')
+  const [documents, setDocuments] = useState([]), [status, setStatus] = useState(emptyStatus)
+  const [query, setQuery] = useState(''), [mode, setMode] = useState('semantic'), [topK, setTopK] = useState(5)
+  const [result, setResult] = useState(null), [opened, setOpened] = useState(null)
+  const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false)
+
+  const refresh = useCallback(async () => {
+    try {
+      const [nextStatus, nextDocs, nextCorpora] = await Promise.all([api('/index/status'), api('/documents'), api('/corpora')])
+      setStatus(nextStatus); setDocuments(nextDocs); setCorpora(nextCorpora)
+    } catch (e) { setError(e.message) }
+  }, [])
+
+  useEffect(() => { refresh() }, [refresh])
+  const running = ['queued', 'running'].includes(status.latest_job?.status)
+  useEffect(() => {
+    if (!running) return
+    const interval = setInterval(refresh, 3000)
+    return () => clearInterval(interval)
+  }, [running, refresh])
+
+  function begin() { setError(''); setNotice(''); setBusy(true) }
+  async function upload(event) {
+    const files = [...(event.target.files || [])]
+    if (!files.length) return
+    begin()
+    try {
+      const body = new FormData()
+      files.forEach(file => body.append('files', file))
+      const data = await api(`/documents/upload?corpus_id=${corpusId}`, {method: 'POST', body})
+      setNotice(`Загружено: ${data.created.length}. Дубликатов: ${data.duplicates.length}.`)
+      await refresh()
+    } catch (e) { setError(e.message) }
+    finally { setBusy(false); event.target.value = '' }
+  }
+  async function addCorpus(event) {
+    event.preventDefault()
+    if (!newCorpus.trim()) return
+    begin()
+    try {
+      const item = await send('/corpora', {name: newCorpus.trim()})
+      setCorpusId(item.id); setNewCorpus(''); setNotice('Корпус создан.'); await refresh()
+    } catch (e) { setError(e.message) }
+    finally { setBusy(false) }
+  }
+  async function remove(id) {
+    if (!window.confirm('Удалить документ и связанные фрагменты?')) return
+    begin()
+    try { await api('/documents/' + id, {method: 'DELETE'}); setNotice('Документ удалён.'); await refresh() }
+    catch (e) { setError(e.message) }
+    finally { setBusy(false) }
+  }
+  async function index(kind) {
+    begin()
+    try { await api('/index/' + kind, {method: 'POST'}); setNotice('Задание поставлено в очередь.'); await refresh() }
+    catch (e) { setError(e.message) }
+    finally { setBusy(false) }
+  }
+  async function search(event) {
+    event.preventDefault()
+    if (!query.trim()) { setError('Введите поисковый запрос.'); return }
+    begin(); setResult(null)
+    try { setResult(await send('/search/' + mode, {query, top_k: topK, corpus_id: corpusId})) }
+    catch (e) { setError(e.message) }
+    finally { setBusy(false) }
+  }
+  async function openDocument(id) {
+    try { setOpened(await api('/documents/' + id)) }
+    catch (e) { setError(e.message) }
+  }
+
+  const corpusDocs = documents.filter(doc => doc.corpus_id === corpusId)
+  return <div className="layout">
+    <header className="siteHeader"><div className="headerInner"><strong>Поиск документов</strong><span>Локальная система семантического поиска</span></div></header>
+    <main>
+      <nav className="tabs" aria-label="Разделы">{sections.map(([id, label]) =>
+        <button key={id} className={section === id ? 'selected' : ''} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}>{label}</button>
+      )}</nav>
+      <div className="summary">Документов: {status.documents} · В индексе: {status.indexed_documents} · Фрагментов: {status.chunks}</div>
+      {error && <p className="message error" role="alert">{error} <button onClick={() => setError('')} aria-label="Закрыть ошибку">×</button></p>}
+      {notice && <p className="message" role="status">{notice} <button onClick={() => setNotice('')} aria-label="Закрыть сообщение">×</button></p>}
+
+      {section === 'search' && <section>
+        <h1>Поиск</h1>
+        <form onSubmit={search}>
+          <label htmlFor="query">Поисковый запрос</label>
+          <div className="searchLine"><input id="query" value={query} onChange={e => setQuery(e.target.value)} placeholder="Введите запрос на русском языке" maxLength={1000}/><button className="primary" disabled={busy}>Найти</button></div>
+          <div className="formRow">
+            <label>Режим <select value={mode} onChange={e => {setMode(e.target.value); setResult(null)}}><option value="semantic">По смыслу</option><option value="keyword">По словам</option><option value="compare">Сравнение</option></select></label>
+            <label>Корпус <select value={corpusId} onChange={e => {setCorpusId(Number(e.target.value)); setResult(null)}}>{corpora.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <label>Результатов <select value={topK} onChange={e => setTopK(Number(e.target.value))}>{[3, 5, 10].map(k => <option key={k} value={k}>{k}</option>)}</select></label>
+          </div>
+        </form>
+        <h2>Результаты</h2>
+        {mode === 'compare' ? <div className="comparison"><div><h3>По смыслу</h3><Results data={result?.semantic} onOpen={openDocument}/></div><div><h3>По словам</h3><Results data={result?.keyword} onOpen={openDocument}/></div></div> : <Results data={result} onOpen={openDocument}/>}
+        {result && <p className="hint">{mode === 'compare' ? 'Оценки методов имеют разные шкалы.' : `Время поиска: ${result.elapsed_ms} мс.`} Оценки не являются вероятностями релевантности.</p>}
+      </section>}
+
+      {section === 'documents' && <section>
+        <h1>Документы</h1>
+        <div className="formRow"><label>Корпус <select value={corpusId} onChange={e => setCorpusId(Number(e.target.value))}>{corpora.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label></div>
+        <form className="inlineForm" onSubmit={addCorpus}><input aria-label="Название корпуса" placeholder="Название нового корпуса" value={newCorpus} maxLength={150} onChange={e => setNewCorpus(e.target.value)}/><button disabled={busy || !newCorpus.trim()}>Создать корпус</button></form>
+        <div className="upload"><label htmlFor="files">Загрузить TXT-файлы (UTF-8, до 5 МБ каждый)</label><input id="files" type="file" accept=".txt,text/plain" multiple disabled={busy} onChange={upload}/></div>
+        <div className="sectionHeading"><h2>Список документов ({corpusDocs.length})</h2><button onClick={refresh}>Обновить</button></div>
+        {corpusDocs.length === 0 ? <p className="hint">В этом корпусе пока нет документов.</p> : <ul className="documents">{corpusDocs.map(doc => <li key={doc.id}><div><button className="linkButton" onClick={() => openDocument(doc.id)}>{doc.name}</button><small>{(doc.size_bytes / 1024).toFixed(1)} КБ · {doc.chunk_count} фрагментов · {names[doc.status] || doc.status}</small></div><button className="danger" disabled={busy} onClick={() => remove(doc.id)}>Удалить</button></li>)}</ul>}
+      </section>}
+
+      {section === 'index' && <section>
+        <h1>Индексация</h1>
+        <dl className="details"><dt>Модель</dt><dd>{status.model || '—'}</dd><dt>Размер фрагмента</dt><dd>{status.chunk_size ?? '—'} символов</dd><dt>Перекрытие</dt><dd>{status.chunk_overlap ?? '—'} символов</dd></dl>
+        <div className="actions"><button className="primary" disabled={busy || running} onClick={() => index('build')}>Построить / обновить индекс</button><button disabled={busy || running} onClick={() => index('rebuild')}>Перестроить полностью</button></div>
+        <h2>Последнее задание</h2>
+        {status.latest_job ? <dl className="details"><dt>Номер</dt><dd>#{status.latest_job.id}</dd><dt>Статус</dt><dd>{names[status.latest_job.status] || status.latest_job.status}</dd><dt>Документов</dt><dd>{status.latest_job.stats?.documents ?? 0}</dd><dt>Фрагментов</dt><dd>{status.latest_job.stats?.chunks ?? 0}</dd><dt>Время</dt><dd>{status.latest_job.stats?.duration_seconds ?? '—'} с</dd>{status.latest_job.error_message && <><dt>Ошибка</dt><dd>{status.latest_job.error_message}</dd></>}</dl> : <p className="hint">Индексация ещё не запускалась.</p>}
+        {running && <p className="hint">Индексация выполняется. Статус обновляется автоматически.</p>}
+      </section>}
+    </main>
+    {opened && <div className="overlay" role="presentation" onClick={() => setOpened(null)}><article role="dialog" aria-modal="true" aria-label={opened.name} className="documentDialog" onClick={e => e.stopPropagation()}><header><h2>{opened.name}</h2><button onClick={() => setOpened(null)}>Закрыть</button></header><pre>{opened.content}</pre></article></div>}
+  </div>
 }
