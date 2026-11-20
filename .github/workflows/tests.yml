@@ -37,7 +37,7 @@ jobs:
         working-directory: backend
         run: alembic upgrade head
       - name: Run unit and integration tests
-        run: python -m pytest -q tests
+        run: python -m pytest -q --import-mode=importlib tests
       - name: Check Python syntax
         run: python -m compileall -q backend scripts tests
       - name: Build web interface
