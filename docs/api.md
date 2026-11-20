@@ -12,15 +12,17 @@
 {"created":[{"id":12,"name":"договор.txt","corpus_id":1,"size_bytes":600,"status":"pending","chunk_count":0,"created_at":"2026-11-20T10:00:00Z"}],"duplicates":[]}
 ```
 
-`GET /api/documents?corpus_id=1`, `GET /api/documents/{id}`, `DELETE /api/documents/{id}`. Подробный ответ включает исходное поле `content`. Неподходящее расширение — 415, слишком большой файл — 413, некорректная кодировка или пустой документ — 422, повторное содержимое — `duplicates` в ответе.
+`GET /api/documents?corpus_id=1`, `GET /api/documents/{id}`, `PUT /api/documents/{id}` (форма с одним полем `file`), `DELETE /api/documents/{id}`. Замена очищает старые фрагменты и переводит документ в `pending`. Подробный ответ включает исходное поле `content`. Неподходящее расширение — 415, слишком большой файл — 413, некорректная кодировка или пустой документ — 422, повторное содержимое — `duplicates` в ответе.
 
 ## Индексирование
 
-`POST /api/index/build` — индексировать документы со статусом, отличным от `indexed`.
+`POST /api/index/build` — индексировать новые, изменённые и устаревшие относительно текущей модели документы.
 
 `POST /api/index/rebuild` — перепостроить все текущие документы.
 
 Оба метода возвращают 202 и объект задания (`id`, `status`, `job_type`, `created_at`, `started_at`, `completed_at`, `error_message`, `stats`). Если уже идёт индексация — 409.
+
+`stats.stage` показывает этап (`queued`, `loading_model`, `preparing`, `embedding`, `saving`, `completed`, `failed`), `stats.total_documents` — число документов к обработке. Шаг загрузки модели и векторизации имеет ограничение по времени; после повторного падения worker задача становится `failed`.
 
 `GET /api/index/jobs/{id}` — состояние одного задания; `GET /api/index/status` — число документов, проиндексированных документов и чанков, модель, параметры чанкинга, последнее задание.
 

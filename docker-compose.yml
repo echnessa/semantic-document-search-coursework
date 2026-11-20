@@ -26,6 +26,11 @@ services:
       CHUNK_SIZE: ${CHUNK_SIZE:-500}
       CHUNK_OVERLAP: ${CHUNK_OVERLAP:-100}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      INDEX_STEP_TIMEOUT_SECONDS: ${INDEX_STEP_TIMEOUT_SECONDS:-600}
+      HF_HUB_ETAG_TIMEOUT: '10'
+      HF_HUB_DOWNLOAD_TIMEOUT: '30'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
     depends_on:
       db:
         condition: service_healthy

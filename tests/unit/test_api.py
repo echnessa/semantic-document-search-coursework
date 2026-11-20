@@ -1,5 +1,6 @@
-"""API проверки без запуска БД и загрузки ML-модели."""
+"""Контракт API проверяется без базы данных и весов модели."""
 from fastapi.testclient import TestClient
+from app.db import session_dependency
 from app.main import app
 
 
@@ -9,10 +10,10 @@ def test_openapi_routes():
                  "/api/index/build", "/api/index/rebuild", "/api/index/status",
                  "/api/search/semantic", "/api/search/keyword", "/api/search/compare", "/api/health"]:
         assert path in paths
+    assert "put" in paths["/api/documents/{document_id}"]
 
 
 def test_search_validation_without_db():
-    from app.db import session_dependency
     app.dependency_overrides[session_dependency] = lambda: None
     try:
         with TestClient(app) as client:

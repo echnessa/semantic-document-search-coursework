@@ -2,6 +2,15 @@ import {useCallback, useEffect, useState} from 'react'
 
 const sections = [['search', 'Поиск'], ['documents', 'Документы'], ['index', 'Индексация']]
 const names = {pending: 'Не индексирован', indexed: 'В индексе', queued: 'В очереди', running: 'Выполняется', completed: 'Завершено', failed: 'Ошибка'}
+const stages = {
+  queued: 'Ожидание обработчика',
+  preparing: 'Подготовка документа',
+  loading_model: 'Загрузка модели (при первом запуске может занять несколько минут)',
+  embedding: 'Векторизация документа',
+  saving: 'Сохранение фрагментов',
+  completed: 'Завершено',
+  failed: 'Ошибка'
+}
 const emptyStatus = {documents: 0, indexed_documents: 0, chunks: 0}
 
 async function api(path, options) {
@@ -139,8 +148,8 @@ export default function App() {
         <dl className="details"><dt>Модель</dt><dd>{status.model || '—'}</dd><dt>Размер фрагмента</dt><dd>{status.chunk_size ?? '—'} символов</dd><dt>Перекрытие</dt><dd>{status.chunk_overlap ?? '—'} символов</dd></dl>
         <div className="actions"><button className="primary" disabled={busy || running} onClick={() => index('build')}>Построить / обновить индекс</button><button disabled={busy || running} onClick={() => index('rebuild')}>Перестроить полностью</button></div>
         <h2>Последнее задание</h2>
-        {status.latest_job ? <dl className="details"><dt>Номер</dt><dd>#{status.latest_job.id}</dd><dt>Статус</dt><dd>{names[status.latest_job.status] || status.latest_job.status}</dd><dt>Документов</dt><dd>{status.latest_job.stats?.documents ?? 0}</dd><dt>Фрагментов</dt><dd>{status.latest_job.stats?.chunks ?? 0}</dd><dt>Время</dt><dd>{status.latest_job.stats?.duration_seconds ?? '—'} с</dd>{status.latest_job.error_message && <><dt>Ошибка</dt><dd>{status.latest_job.error_message}</dd></>}</dl> : <p className="hint">Индексация ещё не запускалась.</p>}
-        {running && <p className="hint">Индексация выполняется. Статус обновляется автоматически.</p>}
+        {status.latest_job ? <dl className="details"><dt>Номер</dt><dd>#{status.latest_job.id}</dd><dt>Статус</dt><dd>{names[status.latest_job.status] || status.latest_job.status}</dd><dt>Этап</dt><dd>{stages[status.latest_job.stats?.stage] || '—'}</dd><dt>Выполнено</dt><dd>{status.latest_job.stats?.documents ?? 0} из {status.latest_job.stats?.total_documents ?? '—'}</dd><dt>Документов</dt><dd>{status.latest_job.stats?.documents ?? 0}</dd><dt>Фрагментов</dt><dd>{status.latest_job.stats?.chunks ?? 0}</dd><dt>Время</dt><dd>{status.latest_job.stats?.duration_seconds ?? '—'} с</dd>{status.latest_job.error_message && <><dt>Ошибка</dt><dd>{status.latest_job.error_message}</dd></>}</dl> : <p className="hint">Индексация ещё не запускалась.</p>}
+        {running && <p className="hint">Состояние обновляется автоматически каждые 3 секунды.</p>}
       </section>}
     </main>
     {opened && <div className="overlay" role="presentation" onClick={() => setOpened(null)}><article role="dialog" aria-modal="true" aria-label={opened.name} className="documentDialog" onClick={e => e.stopPropagation()}><header><h2>{opened.name}</h2><button onClick={() => setOpened(null)}>Закрыть</button></header><pre>{opened.content}</pre></article></div>}

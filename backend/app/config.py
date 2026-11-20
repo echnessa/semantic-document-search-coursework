@@ -11,10 +11,10 @@ class Settings(BaseSettings):
     chunk_overlap: int = 100
     max_upload_mb: int = 5
     worker_poll_seconds: float = 2.0
+    index_step_timeout_seconds: float = 600.0
     model_cache_dir: str = "/models"
 
 
 @lru_cache
-
 def get_settings() -> Settings:
     return Settings()

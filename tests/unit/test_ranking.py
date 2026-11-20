@@ -1,7 +1,7 @@
+import pytest
+from pydantic import ValidationError
 from app.services.ranking import aggregate_hits
 from app.schemas import SearchRequest
-from pydantic import ValidationError
-import pytest
 
 
 def test_aggregation_removes_duplicates_and_sorts():

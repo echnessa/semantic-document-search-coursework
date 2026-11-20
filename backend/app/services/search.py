@@ -1,6 +1,8 @@
 import time
 from sqlalchemy import select, func, literal_column
 from sqlalchemy.orm import Session
+
+from app.config import get_settings
 from app.models import Document, DocumentChunk
 from app.schemas import SearchRequest, SearchResponse
 from app.services.ranking import aggregate_hits
@@ -9,11 +11,12 @@ from app.services.embeddings import embed
 
 def semantic_search(db: Session, request: SearchRequest) -> SearchResponse:
     started = time.perf_counter()
-    # При пустом корпусе не загружаем многосотмегабайтную модель.
-    predicate = [Document.status == "indexed"]
+    model_version = get_settings().embedding_model
+    predicate = [Document.status == "indexed", DocumentChunk.model_version == model_version]
     if request.corpus_id is not None:
         predicate.append(Document.corpus_id == request.corpus_id)
-    if not db.scalar(select(func.count()).select_from(Document).where(*predicate)):
+    if not db.scalar(select(func.count(DocumentChunk.id)).join(
+            Document, Document.id == DocumentChunk.document_id).where(*predicate)):
         return SearchResponse(method="semantic", query=request.query, results=[], elapsed_ms=0)
     vector = embed([request.query])[0]
     distance = DocumentChunk.embedding.cosine_distance(vector)

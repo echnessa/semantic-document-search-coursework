@@ -1,22 +1,44 @@
-name: Python unit tests
+name: Tests
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
 jobs:
   tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: semantic
+          POSTGRES_USER: semantic
+          POSTGRES_PASSWORD: test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U semantic -d semantic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PYTHONPATH: backend
+      RUN_INTEGRATION: '1'
+      DATABASE_URL: postgresql+psycopg://semantic:test-password@localhost:5432/semantic
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install lightweight test dependencies
-        run: pip install fastapi==0.115.12 pydantic-settings==2.9.1 sqlalchemy==2.0.40 pgvector==0.4.1 python-multipart==0.0.20 httpx==0.28.1 pytest==8.3.5 psycopg[binary]==3.2.6
-      - name: Run unit tests
-        run: cd backend && python -m pytest -q --ignore=tests/test_integration.py
-      - name: Check syntax
-        run: python -m compileall -q backend
+      - name: Install test dependencies (without ML weights)
+        run: python -m pip install -r tests/requirements.txt
+      - name: Apply database migrations
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Run unit and integration tests
+        run: python -m pytest -q tests
+      - name: Check Python syntax
+        run: python -m compileall -q backend scripts tests
       - name: Build web interface
         run: npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build

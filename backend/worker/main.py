@@ -1,28 +1,30 @@
+"""Один процесс для последовательной индексации документов."""
 import logging
 import time
+
 from app.config import get_settings
 from app.db import SessionLocal
-from app.services.indexing import claim_job, run_job
+from app.services.indexing import IndexStepTimeout, claim_job, recover_interrupted_jobs, run_job
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
 def main():
-    # Возвращаем осиротевшие задания после аварийного завершения контейнера.
-    from sqlalchemy import update
-    from app.models import IndexJob
-    with SessionLocal.begin() as db:
-        db.execute(update(IndexJob).where(IndexJob.status == "running").values(status="queued"))
+    with SessionLocal() as db:
+        recover_interrupted_jobs(db)
     while True:
         try:
             with SessionLocal() as db:
                 job = claim_job(db)
             if job:
-                logger.info("Начата индексация #%s", job.id)
+                logger.info("Индексация #%s: начало", job.id)
                 run_job(job.id)
             else:
                 time.sleep(get_settings().worker_poll_seconds)
+        except IndexStepTimeout:
+            logger.exception("Истёк тайм-аут; worker будет перезапущен")
+            raise SystemExit(1)
         except Exception:
             logger.exception("Ошибка index-worker")
             time.sleep(3)
