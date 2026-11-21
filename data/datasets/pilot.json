@@ -1,0 +1,56 @@
+[
+  {
+    "id": "office-rules-2009",
+    "corpus": "Делопроизводство",
+    "title": "Правила делопроизводства в федеральных органах исполнительной власти",
+    "url": "https://archives.gov.ru/printpdf/documents/rules/office-work-rules.shtml"
+  },
+  {
+    "id": "archive-rules-2023",
+    "corpus": "Архивное дело",
+    "title": "Правила организации хранения и использования архивных документов 2023",
+    "url": "https://archives.gov.ru/printpdf/documents/rules/pravila-2023.shtml"
+  },
+  {
+    "id": "electronic-storage",
+    "corpus": "Электронные документы",
+    "title": "Методические рекомендации по хранилищам электронных документов",
+    "url": "https://archives.gov.ru/printpdf/documents/rekomend_el-storage.shtml"
+  },
+  {
+    "id": "office-methodics",
+    "corpus": "Делопроизводство",
+    "title": "Методические рекомендации по разработке инструкций по делопроизводству",
+    "url": "https://archives.gov.ru/printpdf/methodics/instr-office-work.shtml"
+  },
+  {
+    "id": "archive-list-instruction",
+    "corpus": "Архивное дело",
+    "title": "Инструкция по применению перечня типовых управленческих архивных документов",
+    "url": "https://archives.gov.ru/printpdf/documents/2019-instrukciya-perechen-typdocs-organization.shtml"
+  },
+  {
+    "id": "electronic-list",
+    "corpus": "Электронные документы",
+    "title": "Рекомендации по перечням документов в электронной форме",
+    "url": "https://archives.gov.ru/printpdf/documents/rekomend_edocument.shtml"
+  },
+  {
+    "id": "office-report-2019",
+    "corpus": "Делопроизводство",
+    "title": "Нормативное регулирование делопроизводства при переходе на ЭДО",
+    "url": "https://archives.gov.ru/printpdf/reporting/report-naumov-2019-yalta.shtml"
+  },
+  {
+    "id": "archive-list-methodics-2022",
+    "corpus": "Архивное дело",
+    "title": "Рекомендации по подготовке ведомственных перечней документов",
+    "url": "https://archives.gov.ru/printpdf/documents/methodics/2022-recommendations-perechni-foiv.shtml"
+  },
+  {
+    "id": "electronic-exhibitions",
+    "corpus": "Электронные документы",
+    "title": "Рекомендации по интернет-выставкам архивных документов",
+    "url": "https://archives.gov.ru/printpdf/documents/rekomend_internet-vystavka.shtml"
+  }
+]

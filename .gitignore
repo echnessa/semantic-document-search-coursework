@@ -13,3 +13,5 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+# Локально скачанные оригиналы и подготовленные тексты
+data/import_cache/

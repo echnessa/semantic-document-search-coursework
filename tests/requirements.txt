@@ -7,3 +7,4 @@ python-multipart==0.0.20
 httpx==0.28.1
 pytest==8.3.5
 alembic==1.15.2
+-r ../scripts/requirements-import.txt
