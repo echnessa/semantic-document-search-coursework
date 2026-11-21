@@ -21,9 +21,12 @@ app = FastAPI(title="Семантический поиск документов"
 
 
 def document_out(db: Session, doc: Document) -> dict:
-    count = db.scalar(select(func.count(DocumentChunk.id)).where(DocumentChunk.document_id == doc.id)) or 0
+    count = db.scalar(select(func.count(DocumentChunk.id)).where(
+        DocumentChunk.document_id == doc.id,
+        DocumentChunk.model_version == get_settings().embedding_model)) or 0
+    visible_status = "pending" if doc.status == "indexed" and not count else doc.status
     return {"id": doc.id, "name": doc.name, "corpus_id": doc.corpus_id, "size_bytes": doc.size_bytes,
-            "status": doc.status, "chunk_count": count, "created_at": doc.created_at}
+            "status": visible_status, "chunk_count": count, "created_at": doc.created_at}
 
 
 async def read_txt(uploaded: UploadFile) -> tuple[str, str, str, int]:

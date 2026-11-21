@@ -40,5 +40,7 @@ jobs:
         run: python -m pytest -q --import-mode=importlib tests
       - name: Check Python syntax
         run: python -m compileall -q backend scripts tests
+      - name: Test frontend data views
+        run: node --test tests/frontend/*.test.mjs
       - name: Build web interface
         run: npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build
