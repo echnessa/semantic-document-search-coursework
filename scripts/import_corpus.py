@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MANIFEST = ROOT / "data/datasets/pilot.json"
+DEFAULT_MANIFEST = ROOT / "data/datasets/manifest.json"
 DEFAULT_CACHE = ROOT / "data/import_cache"
 MAX_SOURCE_BYTES = 25 * 1024 * 1024
 MAX_TEXT_BYTES = 5 * 1024 * 1024  # ограничение текущего API на TXT

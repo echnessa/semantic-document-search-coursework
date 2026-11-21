@@ -16,8 +16,6 @@ depends_on = None
 def upgrade():
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
     Base.metadata.create_all(bind=op.get_bind())
-    op.execute("INSERT INTO corpora (id, name) VALUES (1, 'Основной корпус') ON CONFLICT (id) DO NOTHING")
-    op.execute("SELECT setval(pg_get_serial_sequence('corpora', 'id'), (SELECT MAX(id) FROM corpora))")
 
 
 def downgrade():

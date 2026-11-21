@@ -1,72 +1,60 @@
-"""Реальные показатели Precision@K, Recall@K, MRR и latency для двух методов.
+"""Сравнить два метода на размеченных запросах к реальному корпусу.
 
-Запускать только после загрузки и индексации демонстрационного корпуса.
+JSON: [{"query": "...", "relevant": ["имя документа.txt", ...]}, ...].
+Используйте реальные названия из GET /api/documents, а не исходные PDF.
 """
-import csv
+import argparse
 import json
 import os
-import time
 import urllib.request
-from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-BASE = os.getenv("API_BASE", "http://localhost:8080/api")
-OUTPUT = ROOT / "experiments"
-TOP_K = int(os.getenv("TOP_K", "5"))
-if TOP_K not in (3, 5, 10):
-    raise SystemExit("TOP_K должен быть 3, 5 или 10")
+BASE = os.getenv('API_BASE', 'http://localhost:8080/api')
 
 
 def api(path, payload=None):
-    data = json.dumps(payload, ensure_ascii=False).encode() if payload is not None else None
-    req = urllib.request.Request(BASE + path, data=data, headers={"Content-Type": "application/json"} if data else {}, method="POST" if data else "GET")
-    with urllib.request.urlopen(req, timeout=120) as response:
+    body = json.dumps(payload, ensure_ascii=False).encode() if payload is not None else None
+    request = urllib.request.Request(BASE + path, data=body,
+                                     headers={'Content-Type': 'application/json'} if body else {},
+                                     method='POST' if body else 'GET')
+    with urllib.request.urlopen(request, timeout=120) as response:
         return json.load(response)
 
 
 def main():
-    corpus = api("/documents")
-    if not corpus or any(d["status"] != "indexed" for d in corpus):
-        raise SystemExit("Сначала загрузите и полностью проиндексируйте демонстрационный корпус")
-    by_name = {doc["name"]: doc["id"] for doc in corpus}
-    qrels = json.loads((ROOT / "data/test_queries.json").read_text(encoding="utf-8"))
-    for row in qrels:
-        missing = set(row["relevant"]) - set(by_name)
-        if missing:
-            raise SystemExit(f"Отсутствуют тестовые документы: {sorted(missing)}")
-    entries = []
-    for row in qrels:
-        relevant = {by_name[name] for name in row["relevant"]}
-        for method in ("semantic", "keyword"):
-            started = time.perf_counter()
-            answer = api("/search/"+method, {"query": row["query"], "top_k": TOP_K, "corpus_id": 1})
-            end_to_end_ms = round((time.perf_counter()-started)*1000, 3)
-            found = [item["document_id"] for item in answer["results"]]
-            matches = sum(i in relevant for i in found)
-            first_rank = next((rank for rank, doc_id in enumerate(found, 1) if doc_id in relevant), 0)
-            entries.append({"method": method,"query": row["query"],"top_k": TOP_K,
-                            "precision": matches / TOP_K, "recall": matches / len(relevant),
-                            "reciprocal_rank": 1 / first_rank if first_rank else 0,
-                            "api_ms": answer["elapsed_ms"], "roundtrip_ms": end_to_end_ms,
-                            "returned_ids": found, "relevant_ids": sorted(relevant)})
-    OUTPUT.mkdir(exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    file_json = OUTPUT / f"evaluation_{stamp}.json"
-    file_csv = OUTPUT / f"evaluation_{stamp}.csv"
-    summary = {method: {metric: round(sum(e[metric] for e in entries if e["method"]==method)/len(qrels), 4)
-                        for metric in ("precision", "recall", "reciprocal_rank", "api_ms", "roundtrip_ms")}
-               for method in ("semantic", "keyword")}
-    output = {"generated_at": stamp,"top_k":TOP_K,"queries":len(qrels),"metrics":summary,"details":entries}
-    file_json.write_text(json.dumps(output,ensure_ascii=False,indent=2), encoding="utf-8")
-    with file_csv.open("w",newline="",encoding="utf-8") as handle:
-        writer=csv.DictWriter(handle,fieldnames=list(entries[0]))
-        writer.writeheader()
-        for item in entries:
-            writer.writerow(item)
-    print(json.dumps(summary,ensure_ascii=False,indent=2))
-    print("Результаты:", file_json, file_csv)
+    parser = argparse.ArgumentParser(description='Precision@K / Recall@K / MRR')
+    parser.add_argument('--qrels', required=True, type=Path, help='JSON с размеченными запросами')
+    parser.add_argument('--corpus', required=True, help='Название корпуса')
+    parser.add_argument('--top-k', type=int, choices=(3, 5, 10), default=5)
+    args = parser.parse_args()
+    corpora = {x['name']: x['id'] for x in api('/corpora')}
+    if args.corpus not in corpora:
+        parser.error('Корпус не найден')
+    corpus_id = corpora[args.corpus]
+    documents = api(f'/documents?corpus_id={corpus_id}')
+    if not documents or any(d['status'] != 'indexed' for d in documents):
+        parser.error('Сначала проиндексируйте все документы корпуса')
+    names = {d['name']: d['id'] for d in documents}
+    queries = json.loads(args.qrels.read_text(encoding='utf-8'))
+    if not queries:
+        parser.error('Нет запросов')
+    result = {}
+    for method in ('semantic', 'keyword'):
+        measurements = []
+        for item in queries:
+            relevant = set(item['relevant'])
+            if not relevant or not relevant <= names.keys():
+                parser.error(f'Проверьте релевантные документы запроса: {item["query"]}')
+            found = [x['document_id'] for x in api('/search/' + method, {
+                'query': item['query'], 'top_k': args.top_k, 'corpus_id': corpus_id,
+            })['results']]
+            target = {names[name] for name in relevant}
+            hits = [i for i, found_id in enumerate(found, 1) if found_id in target]
+            measurements.append((len(hits) / args.top_k, len(hits) / len(target), 1 / hits[0] if hits else 0))
+        result[method] = {name: round(sum(x[index] for x in measurements) / len(measurements), 4)
+                          for index, name in enumerate(('Precision@K', 'Recall@K', 'MRR'))}
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

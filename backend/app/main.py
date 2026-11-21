@@ -2,7 +2,7 @@
 import hashlib
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, Query
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -76,8 +76,22 @@ def create_corpus(payload: CorpusIn, db: Session = Depends(session_dependency)):
     return {"id": corpus.id, "name": corpus.name}
 
 
+@app.delete("/api/corpora/{corpus_id}", status_code=204)
+def delete_corpus(corpus_id: int, db: Session = Depends(session_dependency)):
+    db.execute(text("SELECT pg_advisory_xact_lock(15862026)"))
+    corpus = db.get(Corpus, corpus_id)
+    if corpus is None:
+        raise HTTPException(404, "Корпус не найден")
+    if db.scalar(select(IndexJob.id).where(IndexJob.status.in_(["queued", "running"])).limit(1)):
+        raise HTTPException(409, "Дождитесь завершения индексации")
+    ids = select(Document.id).where(Document.corpus_id == corpus_id)
+    db.execute(delete(DocumentChunk).where(DocumentChunk.document_id.in_(ids)).execution_options(synchronize_session=False))
+    db.execute(delete(Document).where(Document.corpus_id == corpus_id).execution_options(synchronize_session=False))
+    db.delete(corpus)
+    db.commit()
+
 @app.post("/api/documents/upload", status_code=201)
-async def upload(files: list[UploadFile] = File(...), corpus_id: int = 1,
+async def upload(files: list[UploadFile] = File(...), corpus_id: int = Query(...),
                  db: Session = Depends(session_dependency)):
     if not db.get(Corpus, corpus_id):
         raise HTTPException(404, "Корпус не найден")

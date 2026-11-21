@@ -11,6 +11,7 @@ def test_openapi_routes():
                  "/api/search/semantic", "/api/search/keyword", "/api/search/compare", "/api/health"]:
         assert path in paths
     assert "put" in paths["/api/documents/{document_id}"]
+    assert "delete" in paths["/api/corpora/{corpus_id}"]
 
 
 def test_search_validation_without_db():

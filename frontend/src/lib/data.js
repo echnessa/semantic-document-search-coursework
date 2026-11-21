@@ -1,3 +1,7 @@
+export function selectedCorpus(previous, corpora) {
+  return corpora.some(c => c.id === previous) ? previous : (corpora[0]?.id ?? null)
+}
+
 /** Чистые функции для визуализации: все числа происходят из API. */
 export function corpusSummary(documents, corpusId) {
   const list = documents.filter(doc => doc.corpus_id === corpusId)

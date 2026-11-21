@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {corpusSummary, largestDocuments, jobProgress, compareRanks} from '../../frontend/src/lib/data.js'
+import {corpusSummary, largestDocuments, jobProgress, compareRanks, selectedCorpus} from '../../frontend/src/lib/data.js'
 
 const docs = [
   {id: 1, name: 'Акт', corpus_id: 1, status: 'indexed', chunk_count: 3},
@@ -34,4 +34,10 @@ test('сравнение рангов показывает пересечени�
     {id: 2, name: 'Приказ', semantic: 2, keyword: 1},
     {id: 3, name: 'Договор', semantic: null, keyword: 2},
   ])
+})
+
+test('пустой список корпусов не создаёт id=1', () => {
+  assert.equal(selectedCorpus(1, []), null)
+  assert.equal(selectedCorpus(4, [{id: 2}, {id: 4}]), 4)
+  assert.equal(selectedCorpus(4, [{id: 2}]), 2)
 })

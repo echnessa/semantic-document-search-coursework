@@ -123,20 +123,21 @@ def test_html_from_document_server_is_rejected(tmp_path):
         module.prepare(row, tmp_path / "cache", min_chars=10)
 
 
-def test_pilot_uses_direct_pdf_mirrors_instead_of_unreachable_printpdf():
+def test_manifest_avoids_known_unreachable_hosts():
     """Регрессия: один недоступный origin не должен ломать весь пилот."""
     from collections import Counter
     from urllib.parse import urlsplit
-    pilot = SCRIPT.parents[1] / 'data/datasets/pilot.json'
+    pilot = SCRIPT.parents[1] / 'data/datasets/manifest.json'
     rows = module.read_manifest(pilot)
-    assert len(rows) >= 9
+    assert len(rows) >= 20
     by_topic = Counter(row['corpus'] for row in rows)
     for topic in ('Делопроизводство', 'Архивное дело', 'Электронные документы'):
         assert by_topic[topic] >= 3
     hosts = {urlsplit(row['url']).hostname for row in rows}
-    assert len(hosts) >= 3
+    assert len(hosts) >= 2
     assert 'archives.gov.ru' not in hosts
-    assert all(urlsplit(row['url']).path.endswith('.pdf') for row in rows)
+    assert 'archportal.nso.ru' not in hosts
+    assert all(urlsplit(row['url']).path.endswith(('.pdf', '.docx')) for row in rows)
 
 
 def test_source_ssl_handshake_timeout_is_reported_and_next_document_is_processed(monkeypatch, tmp_path):

@@ -22,7 +22,7 @@ class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (UniqueConstraint("corpus_id", "checksum", name="uq_corpus_checksum"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    corpus_id: Mapped[int] = mapped_column(ForeignKey("corpora.id"), default=1)
+    corpus_id: Mapped[int] = mapped_column(ForeignKey("corpora.id"))
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     checksum: Mapped[str] = mapped_column(String(64), nullable=False)

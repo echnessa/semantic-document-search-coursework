@@ -15,9 +15,9 @@ from app.config import get_settings
 pytestmark = pytest.mark.skipif(os.getenv("RUN_INTEGRATION") != "1", reason="Нужна тестовая PostgreSQL + pgvector")
 
 
-def _create_document(name, body):
+def _create_document(name, body, corpus_id):
     with SessionLocal.begin() as db:
-        doc = Document(corpus_id=1, name=name, content=body,
+        doc = Document(corpus_id=corpus_id, name=name, content=body,
                        checksum=hashlib.sha256(body.encode()).hexdigest(),
                        size_bytes=len(body.encode()), status="pending")
         db.add(doc)
@@ -42,15 +42,15 @@ def _fake_model(monkeypatch):
 def test_database_schema_and_vector_extension():
     with SessionLocal() as db:
         assert db.scalar(text("SELECT extname FROM pg_extension WHERE extname='vector'")) == "vector"
-        assert db.scalar(text("SELECT count(*) FROM corpora")) >= 1
+        assert db.scalar(text("SELECT to_regclass('public.corpora') IS NOT NULL"))
         assert db.scalar(text("SELECT count(*) FROM pg_constraint WHERE conname='document_chunks_document_id_fkey'")) == 1
 
 
-def test_two_documents_finish_and_reindex_without_duplicates(monkeypatch):
+def test_two_documents_finish_and_reindex_without_duplicates(monkeypatch, corpus_id):
     _fake_model(monkeypatch)
     marker = uuid4().hex
-    ids = [_create_document("first.txt", "Текст первого документа. " * 25 + marker),
-           _create_document("second.txt", "Текст второго документа. " * 25 + marker)]
+    ids = [_create_document("first.txt", "Текст первого документа. " * 25 + marker, corpus_id),
+           _create_document("second.txt", "Текст второго документа. " * 25 + marker, corpus_id)]
     try:
         with SessionLocal() as db:
             job = indexing.enqueue_job(db, "build")
@@ -82,10 +82,10 @@ def test_two_documents_finish_and_reindex_without_duplicates(monkeypatch):
         assert db.scalar(select(func.count(DocumentChunk.id)).where(DocumentChunk.document_id.in_(ids))) == 0
 
 
-def test_model_failure_becomes_failed_job(monkeypatch):
+def test_model_failure_becomes_failed_job(monkeypatch, corpus_id):
     _fake_model(monkeypatch)
     monkeypatch.setattr(indexing, "get_model", lambda: (_ for _ in ()).throw(RuntimeError("Модель недоступна")))
-    ids = [_create_document("broken.txt", "Ошибка модели " + uuid4().hex)]
+    ids = [_create_document("broken.txt", "Ошибка модели " + uuid4().hex, corpus_id)]
     try:
         with SessionLocal() as db:
             job = indexing.enqueue_job(db, "build")
@@ -122,12 +122,12 @@ def test_crashed_worker_retries_at_most_once():
         assert "повторно" in failed.error_message
 
 
-def test_index_step_timeout_marks_job_failed(monkeypatch):
+def test_index_step_timeout_marks_job_failed(monkeypatch, corpus_id):
     _fake_model(monkeypatch)
     real_settings = get_settings()
     monkeypatch.setattr(indexing, "get_settings", lambda: real_settings.model_copy(update={"index_step_timeout_seconds": 0.05}))
     monkeypatch.setattr(indexing, "get_model", lambda: time.sleep(0.4))
-    ids = [_create_document("timeout.txt", "Сбой ожидания модели " + uuid4().hex)]
+    ids = [_create_document("timeout.txt", "Сбой ожидания модели " + uuid4().hex, corpus_id)]
     try:
         with SessionLocal() as db:
             job = indexing.enqueue_job(db, "build")
@@ -144,9 +144,9 @@ def test_index_step_timeout_marks_job_failed(monkeypatch):
         _clean_documents(ids)
 
 
-def test_replace_while_embedding_does_not_store_stale_chunks(monkeypatch):
+def test_replace_while_embedding_does_not_store_stale_chunks(monkeypatch, corpus_id):
     _fake_model(monkeypatch)
-    ids = [_create_document("concurrent.txt", "Старая версия текста " + uuid4().hex)]
+    ids = [_create_document("concurrent.txt", "Старая версия текста " + uuid4().hex, corpus_id)]
     doc_id = ids[0]
 
     def replace_while_embedding(parts):
