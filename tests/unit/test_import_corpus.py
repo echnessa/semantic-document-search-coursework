@@ -121,3 +121,38 @@ def test_html_from_document_server_is_rejected(tmp_path):
     row = {"id": "fake-pdf", "corpus": "А", "title": "Ошибка", "path": str(fake_pdf)}
     with pytest.raises(ValueError, match="не является PDF"):
         module.prepare(row, tmp_path / "cache", min_chars=10)
+
+
+def test_pilot_uses_direct_pdf_mirrors_instead_of_unreachable_printpdf():
+    """Регрессия: один недоступный origin не должен ломать весь пилот."""
+    from collections import Counter
+    from urllib.parse import urlsplit
+    pilot = SCRIPT.parents[1] / 'data/datasets/pilot.json'
+    rows = module.read_manifest(pilot)
+    assert len(rows) >= 9
+    by_topic = Counter(row['corpus'] for row in rows)
+    for topic in ('Делопроизводство', 'Архивное дело', 'Электронные документы'):
+        assert by_topic[topic] >= 3
+    hosts = {urlsplit(row['url']).hostname for row in rows}
+    assert len(hosts) >= 3
+    assert 'archives.gov.ru' not in hosts
+    assert all(urlsplit(row['url']).path.endswith('.pdf') for row in rows)
+
+
+def test_source_ssl_handshake_timeout_is_reported_and_next_document_is_processed(monkeypatch, tmp_path):
+    """Тайм-аут TLS одного сайта не прерывает остальные документы."""
+    rows = [
+        {'id': 'bad-host', 'corpus': 'A', 'title': 'Недоступный', 'url': 'https://broken.example/bad.txt'},
+        {'id': 'ok-host', 'corpus': 'A', 'title': 'Доступный', 'url': 'https://good.example/good.txt'},
+    ]
+
+    def download(url):
+        if 'broken.example' in url:
+            raise TimeoutError('The handshake operation timed out')
+        return ('Организационный документ ' * 40).encode('utf-8')
+
+    monkeypatch.setattr(module, 'download', download)
+    outcome = module.import_dataset(rows, tmp_path / 'cache', 'http://localhost:8080/api')
+    assert [item['status'] for item in outcome] == ['error', 'prepared']
+    assert 'handshake' in outcome[0]['error']
+    assert (tmp_path / 'cache/text/ok-host.txt').exists()

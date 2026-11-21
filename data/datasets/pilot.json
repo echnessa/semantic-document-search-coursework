@@ -1,56 +1,65 @@
 [
   {
-    "id": "office-rules-2009",
+    "id": "office-rules-2019",
     "corpus": "Делопроизводство",
-    "title": "Правила делопроизводства в федеральных органах исполнительной власти",
-    "url": "https://archives.gov.ru/printpdf/documents/rules/office-work-rules.shtml"
+    "title": "Правила делопроизводства в государственных органах и органах местного самоуправления",
+    "url": "https://cdnivo.ru/files/documents/documents_rules_office-work-rules-gos.shtml_.pdf",
+    "format": "pdf"
   },
   {
     "id": "archive-rules-2023",
     "corpus": "Архивное дело",
-    "title": "Правила организации хранения и использования архивных документов 2023",
-    "url": "https://archives.gov.ru/printpdf/documents/rules/pravila-2023.shtml"
+    "title": "Правила организации хранения архивных документов (Росархив, 2023)",
+    "url": "https://cdnivo.ru/files/documents/documents_rules_pravila-2023.shtml_.pdf",
+    "format": "pdf"
   },
   {
-    "id": "electronic-storage",
+    "id": "electronic-digital-guide",
     "corpus": "Электронные документы",
-    "title": "Методические рекомендации по хранилищам электронных документов",
-    "url": "https://archives.gov.ru/printpdf/documents/rekomend_el-storage.shtml"
+    "title": "Использование цифровых архивных документов: практическое пособие",
+    "url": "https://cdnivo.ru/files/documents/1._ispolzovanie_cifrovyh_arhivnyh_dokumentov.pdf",
+    "format": "pdf"
   },
   {
-    "id": "office-methodics",
+    "id": "office-methodics-2020",
     "corpus": "Делопроизводство",
-    "title": "Методические рекомендации по разработке инструкций по делопроизводству",
-    "url": "https://archives.gov.ru/printpdf/methodics/instr-office-work.shtml"
+    "title": "Методические рекомендации по разработке инструкций по делопроизводству (2020)",
+    "url": "https://cdnivo.ru/files/documents/documents_methodics_2020-recommendations-deloproizvodstvo.shtml_.pdf",
+    "format": "pdf"
   },
   {
-    "id": "archive-list-instruction",
+    "id": "archive-rules-2020",
     "corpus": "Архивное дело",
-    "title": "Инструкция по применению перечня типовых управленческих архивных документов",
-    "url": "https://archives.gov.ru/printpdf/documents/2019-instrukciya-perechen-typdocs-organization.shtml"
+    "title": "Правила организации хранения и учета документов в государственных и муниципальных архивах (2020)",
+    "url": "https://arsvo.ru/files/documents/kuvo_gavo/pravila_raboty_gos_arhivov_-2020_shtml.pdf",
+    "format": "pdf"
   },
   {
-    "id": "electronic-list",
+    "id": "electronic-platform-2022",
     "corpus": "Электронные документы",
-    "title": "Рекомендации по перечням документов в электронной форме",
-    "url": "https://archives.gov.ru/printpdf/documents/rekomend_edocument.shtml"
+    "title": "Положение о платформе хранения электронных документов: публикация архивной службы",
+    "url": "https://archportal.nso.ru/upload/iblock/53e/gtcl2rnwb8nuuko3gq5xcnnlechnqac9.pdf",
+    "format": "pdf"
   },
   {
-    "id": "office-report-2019",
+    "id": "office-archival-methodics-2018",
     "corpus": "Делопроизводство",
-    "title": "Нормативное регулирование делопроизводства при переходе на ЭДО",
-    "url": "https://archives.gov.ru/printpdf/reporting/report-naumov-2019-yalta.shtml"
+    "title": "Методические рекомендации по применению правил хранения и документооборота (2018)",
+    "url": "https://cdnivo.ru/files/documents/metod-recommendation-2018.pdf",
+    "format": "pdf"
   },
   {
-    "id": "archive-list-methodics-2022",
+    "id": "archive-sources-2012",
     "corpus": "Архивное дело",
-    "title": "Рекомендации по подготовке ведомственных перечней документов",
-    "url": "https://archives.gov.ru/printpdf/documents/methodics/2022-recommendations-perechni-foiv.shtml"
+    "title": "Методические рекомендации по определению организаций — источников комплектования архивов (2012)",
+    "url": "https://cdnivo.ru/files/documents/documents_rekomend_organization-istochniki-komplektovaniya.shtml_.pdf",
+    "format": "pdf"
   },
   {
-    "id": "electronic-exhibitions",
+    "id": "electronic-nso-recommendations",
     "corpus": "Электронные документы",
-    "title": "Рекомендации по интернет-выставкам архивных документов",
-    "url": "https://archives.gov.ru/printpdf/documents/rekomend_internet-vystavka.shtml"
+    "title": "Рекомендации по комплектованию и хранению электронных документов в архивах: архивный вестник",
+    "url": "https://archportal.nso.ru/upload/iblock/5ea/5ea5739ee7a3ba35ae60c4b6f57c0478.pdf",
+    "format": "pdf"
   }
 ]
